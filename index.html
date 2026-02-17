@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>CUADRO DE AMORTIZACION HIPOTECA</title>
+
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        margin: 30px;
+        background-color: #afff9f;
+    }
+    h1 {
+        text-align: center;
+    }
+    .container {
+        max-width: 1000px;
+        margin: auto;
+        background: white;
+        padding: 20px;
+        border-radius: 8px;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+    input {
+        padding: 6px;
+        margin: 5px;
+        width: 200px;
+    }
+    button {
+        padding: 8px 15px;
+        margin-top: 10px;
+        cursor: pointer;
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 20px;
+        font-size: 13px;
+    }
+    th, td {
+        border: 1px solid #ccc;
+        padding: 6px;
+        text-align: right;
+    }
+    th {
+        background-color: #2c3e50;
+        color: white;
+    }
+    td:first-child, th:first-child {
+        text-align: center;
+    }
+    tfoot {
+        font-weight: bold;
+        background-color: #f2f2f2;
+    }
+    .bottom-bar {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 15px;
+    }
+</style>
+</head>
+<body>
+
+<div class="container">
+<h1>CUADRO DE AMORTIZACION HIPOTECA</h1>
+
+<label>Tasa anual fija (%)</label><br>
+<input type="number" id="rate" step="0.01"><br>
+
+<label>Número de años</label><br>
+<input type="number" id="years"><br>
+
+<label>Precio total de la vivienda (PEN)</label><br>
+<input type="number" id="price"><br>
+
+<label>Cuota inicial / Downpayment (PEN)</label><br>
+<input type="number" id="down"><br>
+
+<div id="downPercent"></div>
+
+<button onclick="calculate()">Calcular</button>
+<br><br>
+
+<div id="monthlyPayment"></div>
+
+<table id="schedule">
+<thead>
+<tr>
+<th>MES</th>
+<th>SALDO INICIAL</th>
+<th>CUOTA</th>
+<th>INTERES</th>
+<th>PRINCIPAL</th>
+<th>SALDO FINAL</th>
+</tr>
+</thead>
+<tbody></tbody>
+<tfoot>
+<tr>
+<td colspan="3">TOTALES</td>
+<td id="totalInterest">0</td>
+<td id="totalPrincipal">0</td>
+<td></td>
+</tr>
+</tfoot>
+</table>
+
+<div class="bottom-bar">
+<div></div>
+<button onclick="exportExcel()">Exportar a Excel</button>
+</div>
+
+</div>
+
+<script>
+
+function formatNumber(num) {
+    return Math.round(num).toLocaleString("en-US");
+}
+
+function calculate() {
+
+    let annualRate = parseFloat(document.getElementById("rate").value) / 100;
+    let years = parseInt(document.getElementById("years").value);
+    let price = parseFloat(document.getElementById("price").value);
+    let down = parseFloat(document.getElementById("down").value);
+
+    if (!annualRate || !years || !price || down == null) {
+        alert("Complete todos los campos");
+        return;
+    }
+
+    let loan = price - down;
+    let months = years * 12;
+
+    let monthlyRate = Math.pow(1 + annualRate, 1/12) - 1;
+
+    let cuota = loan * (monthlyRate * Math.pow(1 + monthlyRate, months)) /
+                (Math.pow(1 + monthlyRate, months) - 1);
+
+    document.getElementById("monthlyPayment").innerHTML =
+        "<b>CUOTA MENSUAL: PEN " + formatNumber(cuota) + "</b>";
+
+    let downPercent = (down / price) * 100;
+    document.getElementById("downPercent").innerHTML =
+        "Cuota inicial representa: " + Math.round(downPercent) + "% del valor";
+
+    let tbody = document.querySelector("#schedule tbody");
+    tbody.innerHTML = "";
+
+    let saldoInicial = loan;
+    let totalInterest = 0;
+    let totalPrincipal = 0;
+
+    for (let mes = 1; mes <= months; mes++) {
+
+        let interes = saldoInicial * monthlyRate;
+        let principal = cuota - interes;
+        let saldoFinal = saldoInicial - principal;
+
+        // Force final adjustment
+        if (mes === months || saldoFinal < 0.01) {
+            principal = saldoInicial;
+            interes = cuota - principal;
+            saldoFinal = 0;
+        }
+
+        totalInterest += interes;
+        totalPrincipal += principal;
+
+        let row = `
+            <tr>
+                <td>${mes}</td>
+                <td>${formatNumber(saldoInicial)}</td>
+                <td>${formatNumber(cuota)}</td>
+                <td>${formatNumber(interes)}</td>
+                <td>${formatNumber(principal)}</td>
+                <td>${formatNumber(saldoFinal)}</td>
+            </tr>
+        `;
+
+        tbody.innerHTML += row;
+
+        saldoInicial = saldoFinal;
+
+        if (saldoFinal <= 0) break;
+    }
+
+    document.getElementById("totalInterest").innerText = formatNumber(totalInterest);
+    document.getElementById("totalPrincipal").innerText = formatNumber(totalPrincipal);
+}
+
+function exportExcel() {
+    let table = document.getElementById("schedule").outerHTML;
+    let blob = new Blob([table], { type: 'application/vnd.ms-excel' });
+    let link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = "cuadro_amortizacion.xls";
+    link.click();
+}
+
+</script>
+
+</body>
+</html>
+
